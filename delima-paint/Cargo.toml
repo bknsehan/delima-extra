@@ -1,0 +1,24 @@
+[package]
+name = "delima-paint"
+description = "DELIMA Paint: tiled raster drawing canvas with Tupai chrome"
+version = "1.2.1"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/bknsehan/delima"
+
+[lib]
+name = "delima_paint"
+path = "src/lib.rs"
+
+[[bin]]
+name = "delima-paint"
+path = "src/main.rs"
+
+[dependencies]
+tupai = { path = "../../delima/crates/tupai" }
+gtk = { package = "gtk4", version = "0.11.5", features = ["v4_14"] }
+delima-paint-gl = { path = "../delima-paint-gl" }
+
+[lints.rust]
+unsafe_code = "forbid"

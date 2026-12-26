@@ -1,0 +1,104 @@
+# Maintainer: DELIMA desktop <delima@example.invalid>
+#
+# Local package for DELIMA extra apps (currently Library + its privileged
+# native transaction helper). `delima-paint` and `delima-paint-gl` are
+# intentionally excluded while still unstable.
+#
+#   cd extra/packaging/arch && makepkg -p PKGBUILD.local -f
+#
+pkgname=delima-extra
+pkgver=1.2.2
+pkgrel=1
+pkgdesc="DELIMA extra applications: Library package manager and privileged alpm transaction helper (excludes unstable Paint)"
+arch=('x86_64')
+options=('!lto')
+url="https://github.com/bknsehan/delima"
+license=('MIT' 'Apache-2.0')
+provides=('delima-library')
+conflicts=('delima-library-preview' 'delima-library')
+replaces=('delima-library-preview' 'delima-library')
+depends=(
+  'cairo'
+  'fakeroot'
+  'gdk-pixbuf2'
+  'glib2'
+  'glibc'
+  'graphene'
+  'gtk4'
+  'libgcc'
+  'pacman'
+  'pacman-contrib'
+  'pango'
+  'polkit'
+  'python-gobject'
+  'systemd-libs'
+)
+makedepends=('rust' 'pkgconf' 'gcc' 'pacman' 'systemd-libs' 'polkit')
+optdepends=(
+  'delima-desktop: bundled Tupaicons icon theme and DELIMA desktop integration'
+  'flatpak: Flatpak applications, updates, and source management in Library'
+)
+install=delima-extra.install
+backup=()
+
+_extra_root="${DELIMA_EXTRA_ROOT:-$(cd "$startdir/../.." && pwd)}"
+_delima_root="${DELIMA_SRC_ROOT:-$(cd "$_extra_root/../delima" && pwd)}"
+
+source=()
+sha256sums=()
+
+prepare() {
+  if [[ ! -f "$_extra_root/delima-library/Cargo.toml" ]]; then
+    error "delima-library checkout not found at $_extra_root/delima-library"
+    return 1
+  fi
+  if [[ ! -f "$_extra_root/delima-library-tx/Makefile" ]]; then
+    error "delima-library-tx checkout not found at $_extra_root/delima-library-tx"
+    return 1
+  fi
+}
+
+build() {
+  cd "$_extra_root/delima-library"
+  export CARGO_TARGET_DIR="${DELIMA_EXTRA_CARGO_TARGET_DIR:-$srcdir/extra-target}"
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$_extra_root=/usr/src/delima-extra --remap-path-prefix=$_delima_root=/usr/src/delima --remap-path-prefix=$srcdir=/usr/src/delima-extra"
+  cargo build --release --offline --bin delima-library
+  make -C "$_extra_root/delima-library-tx" OUT="$srcdir/delima-library-txd"
+}
+
+check() {
+  cd "$_extra_root/delima-library"
+  export CARGO_TARGET_DIR="${DELIMA_EXTRA_CARGO_TARGET_DIR:-$srcdir/extra-target}"
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$_extra_root=/usr/src/delima-extra --remap-path-prefix=$_delima_root=/usr/src/delima --remap-path-prefix=$srcdir=/usr/src/delima-extra"
+  cargo test --offline --release
+}
+
+package() {
+  local bin="${DELIMA_EXTRA_CARGO_TARGET_DIR:-$srcdir/extra-target}/release"
+  local lib_root="$_extra_root/delima-library"
+  local tx_data="$_extra_root/delima-library-tx/data"
+
+  install -Dm755 "$bin/delima-library" "$pkgdir/usr/bin/delima-library"
+  install -Dm644 "$lib_root/delima-library.desktop" \
+    "$pkgdir/usr/share/applications/delima-library.desktop"
+
+  # Privileged native package transaction service (D-Bus activated via polkit).
+  install -Dm755 "$srcdir/delima-library-txd" "$pkgdir/usr/lib/delima/delima-library-txd"
+  install -Dm644 "$tx_data/io.delima.library.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/io.delima.library.policy"
+  install -Dm644 "$tx_data/delima-library-txd.service" \
+    "$pkgdir/usr/lib/systemd/system/delima-library-txd.service"
+  install -Dm644 "$tx_data/io.delima.Library.service" \
+    "$pkgdir/usr/share/dbus-1/system-services/io.delima.Library.service"
+  install -Dm644 "$tx_data/io.delima.Library.conf" \
+    "$pkgdir/usr/share/dbus-1/system.d/io.delima.Library.conf"
+
+  # Note: delima-library.svg is already shipped by delima-desktop (from Tupaicons);
+  # omit it here to avoid a pacman file conflict.
+  if [[ -f "$_delima_root/LICENSE-MIT" ]]; then
+    install -Dm644 "$_delima_root/LICENSE-MIT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+  fi
+  if [[ -f "$_delima_root/LICENSE-APACHE" ]]; then
+    install -Dm644 "$_delima_root/LICENSE-APACHE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
+  fi
+}

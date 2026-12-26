@@ -1,0 +1,14 @@
+post_install() {
+  update-desktop-database -q /usr/share/applications 2>/dev/null || true
+  echo "DELIMA extra (Library) installed."
+  echo "  - Native package changes use delima-library-txd (D-Bus activated via polkit)."
+  echo "  - Flatpak system source changes prompt for authentication via Flatpak's polkit policy."
+}
+
+post_upgrade() {
+  post_install
+}
+
+post_remove() {
+  update-desktop-database -q /usr/share/applications 2>/dev/null || true
+}
